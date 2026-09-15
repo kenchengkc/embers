@@ -1,73 +1,110 @@
-# Embers: Turn Down the Heat on Risk 🔥🏡
+# Embers
 
-![2cf7921c-995b-4694-a28b-1a9090f7b978](https://github.com/user-attachments/assets/5ea1ce92-ccce-4c1d-b5ba-1c59a04c6a4c)
+**AI-assisted home inventory and replacement-value estimation from a walkthrough video.**
 
-Every year, many regions around the world, specially California, faces one of the biggest natural disaster challenges in the world: Wildfires. We built Embers because we believe your valuables are more than objects—they represent deep-rooted memories and a lifetime of hard work. Our mission is simple: use the best technology we have to protect everything you care about **before disaster strikes**.
+Embers turns a short home walkthrough into a structured inventory of detected belongings. The pipeline tracks objects across video frames with YOLO, keeps the best crop for each item, enriches detections with multimodal valuation, stores the resulting inventory in Supabase, and exposes the data through a web interface and voice assistant.
 
-## How It Works 🖥️
+![Embers demo](https://github.com/user-attachments/assets/5ea1ce92-ccce-4c1d-b5ba-1c59a04c6a4c)
 
-Embers has the ability to transform a simple house tour video into a powerful financial safety tool. 
+## What it does
 
-- **Smart Video Analysis:** Upload a short walkthrough of your home—Embers automatically detects your valuables using advanced computer vision (Ultralytics YOLO v11), saving you hours and hours of manual documentation. ✨ Gone are the days of regret, immediately after the natural disaster leaves you with nothing, when you wish you recorded all valuables down on paper.
+1. **Processes a walkthrough video** frame-by-frame with OpenCV.
+2. **Detects and tracks household objects** using Ultralytics YOLO 11.
+3. **Deduplicates detections across frames** using persistent track IDs, minimum-frame thresholds, IoU-aware tracking, and class voting.
+4. **Selects a high-confidence snapshot** for each tracked item rather than saving every detection.
+5. **Estimates replacement value** from item imagery and metadata using Gemini-based multimodal analysis.
+6. **Persists inventory data and media references** in Supabase.
+7. **Supports natural-language/voice access** to the resulting inventory.
 
-- **Snapshot Cataloging:** We crop and organize your items into clear, individual snapshots—giving you an inventory you can actually use. 🖼️
+The goal is to reduce the friction of documenting possessions before a fire, theft, or other loss event.
 
-- **Multimodal Valuation (Gemini 2.0/2.5):** Every detected item is intelligently analyzed by Google Gemini 2.0/2.5, combining image understanding, logical reasoning, and market data to estimate replacement values—without you having to lift a finger. From images to audio files, Embers knows that Gemini can do it all 💎
+## Technical highlights
 
-- **Voice Commands:** You can interact with Embers using natural voice prompts using the voice assistant. Just say, “What’s the estimated value of my 2022 42-inch LG TV?” and Embers will pull the relevant valuations instantly, making access easier and hands-free. 🗣️🎤 
+### Multi-frame object tracking
 
-- **Safe Data Storage with Supabase:** All your valuables, valuations, and video records are safely encrypted and stored using Supabase’s powerful backend services—ensuring fast access and strong protection—giving you a peace of mind. 🔒🚀
+A single object can appear in dozens of video frames. Counting raw detections would dramatically overestimate inventory size, so Embers maintains a track history for each object and only promotes detections that persist for multiple frames. The implementation records class votes, confidence, bounding-box history, and misses for each track before treating it as an inventory item.
 
-## The Problem We Solved ☑️
+### Best-frame extraction
 
-Here's what homeowners face today:
+For each persistent object track, Embers retains the highest-confidence crop observed so far. Crops include a small bounding-box margin so downstream multimodal models receive more visual context than the raw detector box alone.
 
-- **Documentation Gaps:** Most people never document their valuables properly—and realize it too late. 📄
+### Multimodal valuation
 
-- **Insurance Disputes:** Without proof of value, many families receive far less compensation than they deserve. 💵
+Detected item crops are passed to a valuation layer that uses Gemini to infer item characteristics and estimate replacement value. The inventory therefore combines conventional computer vision for localization/tracking with a multimodal model for richer semantic interpretation.
 
-- **Tedious Processes:** Manual photo-by-photo inventories are exhausting, time-consuming, and easy to neglect. Hard-to-reach insurance agents don't make this process any easier. ⏱️
+### Structured persistence
 
-Embers solves these challenges through quick, automatic valuations and personalized protection plans. In just **minutes**, you can create an **ironclad** 🪨 record of what matters most.
+Supabase is used for application data and storage references. The backend separates inventory records from media locations so detections, valuation metadata, and stored snapshots can be queried independently.
 
-## Conquering Challenges 👊
+## Architecture
 
-We know that building Embers wasn’t easy, but we also know that is was **definitely** worth it:
+```mermaid
+flowchart LR
+    VIDEO[Walkthrough video] --> CV[OpenCV frame pipeline]
+    CV --> YOLO[YOLO 11 detection + tracking]
+    YOLO --> TRACK[Track history + deduplication]
+    TRACK --> SNAP[Best item snapshots]
+    SNAP --> GEMINI[Gemini multimodal valuation]
+    GEMINI --> DB[(Supabase)]
+    DB --> WEB[Web inventory]
+    DB --> VOICE[Voice assistant]
+```
 
-- **Visual Clutter:** A normal home tour can have dozens of items in each room, overlapping and changing angles. We solved this with multi-frame object deduplications and non-max suppression to prevent overcounting. 🎯
+## Repository structure
 
-- **Valuation Complexity:** Not every chair, TV, or ring is created equal. We effectively used Gemini’s multimodal reasoning—letting it infer condition, brand hints, and adjust valuations intelligently even from subtle visual clues. 🧠
+```text
+embers/
+├── backend/
+│   ├── app.py                     # video processing, tracking, snapshots
+│   ├── api.py                     # backend API surface
+│   ├── FurniturePriceEstimator.py # multimodal valuation
+│   ├── VoiceAgent.py              # voice interaction workflow
+│   ├── InsuranceVoiceFlow.py      # inventory/insurance voice flow
+│   ├── InventoryUploader.py       # inventory persistence
+│   ├── FileUploader.py            # media upload helpers
+│   └── supaDB.py                  # Supabase integration
+├── frontend/                      # user-facing web application
+├── requirements.txt
+└── README.md
+```
 
-- **Supabase Challenges:** We struggled with handling nested JSON columns for image paths, sizes, and detection metadata while keeping queries efficient. 🔄 Ultimately, we solved it by designing lightweight, normalized tables where item records referenced image storage URLs separately—allowing fast, scalable access without overwhelming our main inventory tables. 🌟
+## Stack
 
-## What We Are Proud Of ❤️
+- **Computer vision:** Python, OpenCV, Ultralytics YOLO 11
+- **AI:** Google Gemini multimodal models
+- **Backend:** Python
+- **Data/storage:** Supabase
+- **Frontend:** JavaScript/TypeScript web application
+- **Voice:** speech/voice interaction pipeline backed by the inventory service
 
-- **Effortless:** A short 2-minute house video turns into a complete digital inventory—with almost no effort from the user.
+## Running locally
 
-- **Accurate:** Gemini 2.5’s multimodal reasoning ensures valuations are intelligent, realistic, and tailored to each user's situation. 💯
+The backend expects Supabase credentials through environment variables, including:
 
-- **Wide Reach:** Embers is built to work for homeowners, renters, and small businesses across the country—not just wildfire zones. 🌍
+```text
+NEXT_PUBLIC_SUPABASE_URL
+SUPABASE_SERVICE_ROLE_KEY
+```
 
-- **Scalable Architecture:** Designing a clean, efficient backend with Supabase and lightweight relational structures means Embers can scale from a single user to thousands—handling millions of valuable items without slowing down. 🔥💾
+Install the Python dependencies and run the relevant backend entry point from `backend/`.
 
-## What's Next for Embers 🚀
+```bash
+python -m venv .venv
+source .venv/bin/activate
+pip install -r backend/requirements.txt
+```
 
-We’re just getting started. Here’s where Embers is headed next:
+Model/API credentials required by the valuation and voice components must also be configured locally. Do not commit secrets.
 
-- **Post-Fire Damage Auto-Comparison:** After a fire, users will be able to upload a second walkthrough, and Embers will automatically highlight destroyed or missing items—creating a loss report in minutes. ⏳
+## Project status
 
-- **Instant Insurance Claim Generation:** We plan to partner with traditional insurance firms to integrate claims formatting, allowing users to export a ready-to-submit insurance report directly from Embers, cutting weeks off traditional claims processes. 
+Embers is a prototype. The repository demonstrates the end-to-end workflow—video ingestion, persistent object tracking, snapshot extraction, multimodal valuation, database persistence, and voice interaction—but it should not be treated as an insurance appraisal system or as a production-grade valuation service.
 
-- **Mobile App Development:** We’re building a mobile app experience so you can record, review, and protect your assets on the go—with offline syncing and easy insurance sharing built in. 📱
+## Future work
 
-- **Enhanced Personalization with AI:** Embers can use your home location, style, and item history to deliver more accurate valuations and proactive protection recommendations tailored just for you. 📈
-
-## Final Thoughts 💭
-
-Embers is built on a simple truth: 
-When disaster strikes, no one should ever have to start from zero again.
-
-With just a few minutes of effort today, Embers empowers families to rebuild faster, recover smarter, and protect the memories that truly matter.
-
-This is more than a tool. 
-It’s peace of mind, built by technology—and driven by heart. ❤️🔥
+- Post-event video comparison for missing/damaged-item detection
+- Exportable inventory and claim-support reports
+- More rigorous valuation evaluation and confidence intervals
+- Mobile capture workflow
+- Stronger object re-identification across long occlusions and camera revisits
+- Automated test coverage for the computer-vision and persistence pipeline
