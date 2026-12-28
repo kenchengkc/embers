@@ -15,7 +15,7 @@ import { supabase } from './supabase';
  }
  
  // Function to upload a single file to Supabase storage
- export const uploadFileToSupabase = async (file: File, jobId: any, dataType: string): Promise<FileUploadResult> => {
+ export const uploadFileToSupabase = async (file: File, jobId: string, dataType: string): Promise<FileUploadResult> => {
    try {
      // Create a unique filename to avoid collisions
      const uniquePrefix = `${Date.now()}-${Math.random().toString(36).substring(2, 9)}`;
@@ -29,11 +29,9 @@ import { supabase } from './supabase';
      // File path structure
      const filePath = `${safeDataType}/${uniquePrefix}-${sanitizedFileName}`;
  
-     console.log(`Attempting to upload file to: ${filePath}`);
-     console.log(`File type: ${file.type}`);
  
      // Upload to Supabase storage
-     const { data, error } = await supabase.storage
+     const { error } = await supabase.storage
        .from(BUCKET_NAME)
        .upload(filePath, file, {
          cacheControl: '3600',
@@ -51,7 +49,6 @@ import { supabase } from './supabase';
        .from(BUCKET_NAME)
        .getPublicUrl(filePath);
  
-     console.log(`File uploaded successfully to: ${filePath}`);
      
      // Use the same user ID as in the Python implementation
      const userId = "66274d9c-6ece-4eeb-a8ed-19051a8a2103";

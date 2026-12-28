@@ -1,19 +1,26 @@
 'use client';
 
-import { useState, useEffect } from 'react';
+import { Suspense, useState, useEffect } from 'react';
 import Link from 'next/link';
 import Navbar from '@/components/Navbar';
 import { motion } from 'framer-motion';
 import { useSearchParams } from 'next/navigation';
 import { getLatestJobResult, getJobResultById } from '@/lib/supabaseQueries';
-import ItemCard from '@/components/ItemCard';
+import ItemCard, { type InventoryItem } from '@/components/ItemCard';
 import VoiceAssistant from '@/components/VoiceAssistant';
 
 export default function ResultsPage() {
-  const [results, setResults] = useState<any>(null);
+  return (
+    <Suspense fallback={<p role="status">Loading inventory…</p>}>
+      <InventoryResults />
+    </Suspense>
+  );
+}
+
+function InventoryResults() {
+  const [results, setResults] = useState<Record<string, InventoryItem> | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
-  const [usingSampleData, setUsingSampleData] = useState(false);
   const searchParams = useSearchParams();
   const jobId = searchParams.get('job_id');
 
@@ -22,24 +29,13 @@ export default function ResultsPage() {
       try {
         setLoading(true);
 
-        let data;
-        if (jobId) {
-          // Use the job_id from URL parameters
-          console.log(`Fetching results for job ID: ${jobId}`);
-          data = await getJobResultById(jobId);
-        } else {
-          // Fallback to latest job result if no job_id is provided
-          console.log('No job ID provided, fetching latest result');
-          data = await getLatestJobResult();
-        }
-        
+        setError(null);
+        const data = jobId ? await getJobResultById(jobId) : await getLatestJobResult();
+
         if (data) {
-          console.log('Data retrieved successfully:', data);
           setResults(data);
         } else {
-          console.log("No data found in Supabase");
           setError('No results found. Please try uploading a video first.');
-          setUsingSampleData(true);
         }
       } catch (err) {
         console.error('Error fetching results:', err);
@@ -53,7 +49,7 @@ export default function ResultsPage() {
   }, [jobId]);
 
   // Calculate total value and item count if results are available
-  const totalValue = results ? Object.values(results).reduce((sum: number, item: any) => 
+  const totalValue = results ? Object.values(results).reduce((sum, item) =>
     sum + (item.estimated_price || 0), 0) : 0;
   const itemCount = results ? Object.keys(results).length : 0;
 
@@ -106,14 +102,14 @@ export default function ResultsPage() {
             {/* Items Grid */}
             <h2 className="text-xl font-semibold mb-4">Identified Items</h2>
             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-              {results && Object.entries(results).map(([key, item]: [string, any], index) => (
+              {results && Object.entries(results).map(([key, item], index) => (
                 <ItemCard key={key} itemKey={key} item={item} index={index} />
               ))}
             </div>
             
             {/* Voice Assistant */}
             {jobId && results && (
-              <VoiceAssistant jobId={jobId} itemsData={results} />
+              <VoiceAssistant jobId={jobId} />
             )}
             
             <div className="mt-8 text-center">

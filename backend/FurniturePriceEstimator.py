@@ -1,10 +1,8 @@
 import os
-import base64
 import google.generativeai as genai
 from PIL import Image
 import io
 import ast
-import requests
 from dotenv import load_dotenv
 
 # Load environment variables
@@ -19,7 +17,7 @@ genai.configure(api_key=GEMINI_API_KEY)
 class FurniturePriceEstimator:
     def __init__(self):
         # Initialize Gemini model
-        self.model = genai.GenerativeModel('gemini-2.0-flash-lite')
+        self.model = genai.GenerativeModel(os.getenv("GEMINI_MODEL", "gemini-2.0-flash-lite"))
 
     def analyze_item_with_gemini(self, image_data):
         """

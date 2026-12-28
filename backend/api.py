@@ -2,16 +2,12 @@ from flask import Flask, request, jsonify, send_file
 from flask_cors import CORS
 import os
 import sys
-import json
 import logging
-from datetime import datetime
+from tempfile import TemporaryDirectory
 from app import process_video  # Import your main processing function
 from supaDB import SupaDB
-import threading
-import time
 import base64
 from VoiceAgent import VoiceAgent
-import wave
 
 # Configure logging
 logging.basicConfig(
@@ -23,7 +19,7 @@ logging.basicConfig(
 )
 
 app = Flask(__name__)
-CORS(app, resources={r"/api/*": {"origins": "*"}})  # Enable CORS for all routes with more specific configuration
+CORS(app, origins=["http://localhost:3000", "http://127.0.0.1:3000"])
 
 # Initialize database client
 db = SupaDB()
@@ -34,10 +30,6 @@ voice_agents = {}
 # Create frames directory if it doesn't exist
 FRAMES_DIR = os.path.join(os.path.dirname(__file__), 'frames')
 os.makedirs(FRAMES_DIR, exist_ok=True)
-
-# Global variable to track the latest frame
-latest_frame_path = None
-frame_lock = threading.Lock()
 
 @app.route('/api/latest-frame', methods=['GET'])
 def get_latest_frame():
@@ -74,10 +66,8 @@ def handle_video_processing():
         job_id = data.get('job_id')
         show_display = data.get('show_display', False)  # Default to False if not specified
 
-        db.update_video_address(job_id, video_url)
         
         logging.info(f"Processing request for job_id: {job_id}")
-        logging.info(f"Video URL: {video_url}")
         logging.info(f"Show display: {show_display}")
         
         if not video_url or not job_id:
@@ -88,6 +78,7 @@ def handle_video_processing():
             }), 400
 
         logging.info("Updating job status to 'processing'...")
+        db.update_video_address(job_id, video_url)
         db.update_job_status(job_id, 'processing')
         
         try:
@@ -127,7 +118,6 @@ def get_job_status(job_id):
                 'status': 'error'
             }), 404
             
-        logging.info(f"Job data retrieved successfully: {json.dumps(job_data, indent=2)}")
         return jsonify({
             'status': 'success',
             'job': job_data
@@ -204,14 +194,12 @@ def process_voice_input():
             logging.error(f"Error decoding audio data: {str(e)}")
             return jsonify({'error': 'Invalid audio data format'}), 400
         
-        # Save to temporary file
-        temp_audio_file = "temp_user_input.wav"
-        with open(temp_audio_file, 'wb') as f:
-            f.write(audio_bytes)
-            
-        # Transcribe audio
-        transcription = voice_agent._transcribe_audio(temp_audio_file)
-        
+        with TemporaryDirectory() as tmp:
+            temp_audio_file = os.path.join(tmp, "user_input.wav")
+            with open(temp_audio_file, "wb") as f:
+                f.write(audio_bytes)
+            transcription = voice_agent._transcribe_audio(temp_audio_file)
+
         if not transcription:
             return jsonify({'error': 'Failed to transcribe audio'}), 500
             
@@ -252,4 +240,4 @@ def process_voice_input():
 
 if __name__ == '__main__':
     logging.info("=== API SERVER STARTING ===")
-    app.run(host='0.0.0.0', port=8080, debug=True)
+    app.run(host='127.0.0.1', port=8080)

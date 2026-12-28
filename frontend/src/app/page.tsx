@@ -1,5 +1,4 @@
 "use client"
-import Link from "next/link";
 import { BackgroundPaths } from "@/components/ui/background-paths";
 import { Button } from "@/components/ui/button";
 import { useState } from "react";
@@ -60,16 +59,6 @@ export default function LandingPage() {
           </span>
         </Button>
       </div>
-    </div>
-  );
-}
-
-function FeatureCard({ title, description, icon }: { title: string; description: string; icon: string }) {
-  return (
-    <div className="bg-white/80 dark:bg-neutral-900/80 backdrop-blur-sm p-6 rounded-xl shadow-sm border border-gray-100 dark:border-gray-800 hover:shadow-md transition-shadow">
-      <div className="text-4xl mb-4">{icon}</div>
-      <h3 className="text-xl font-semibold text-gray-800 dark:text-gray-200 mb-2">{title}</h3>
-      <p className="text-gray-600 dark:text-gray-400">{description}</p>
     </div>
   );
 }

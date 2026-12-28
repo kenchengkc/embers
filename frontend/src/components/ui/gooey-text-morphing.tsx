@@ -61,8 +61,9 @@ export function GooeyText({
       setMorph(fraction);
     };
 
+    let frame: number;
     function animate() {
-      requestAnimationFrame(animate);
+      frame = requestAnimationFrame(animate);
       const newTime = new Date();
       const shouldIncrementIndex = cooldown > 0;
       const dt = (newTime.getTime() - time.getTime()) / 1000;
@@ -86,9 +87,7 @@ export function GooeyText({
 
     animate();
 
-    return () => {
-      // Cleanup function if needed
-    };
+    return () => cancelAnimationFrame(frame);
   }, [texts, morphTime, cooldownTime]);
 
   return (

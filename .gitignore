@@ -55,3 +55,11 @@ frontend/node_modules
 
 backend/output_tracking_items.mp4
 backend/__pycache__
+
+# Model experiments, local logs and recordings
+*.py[cod]
+__pycache__/
+backend/*.pt
+backend/*.log
+backend/*.wav
+backend/temp_speech.mp3

@@ -2,9 +2,17 @@
 
 import { motion } from 'framer-motion';
 
+export interface InventoryItem {
+  class: string;
+  public_url: string;
+  estimated_name: string;
+  estimated_price: number | null;
+  best_confidence: number;
+}
+
 interface ItemCardProps {
   itemKey: string;
-  item: any;
+  item: InventoryItem;
   index: number;
 }
 

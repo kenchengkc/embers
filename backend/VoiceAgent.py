@@ -38,8 +38,6 @@ OPENAI_API_KEY = os.environ.get("OPENAI_API_KEY")
 # Initialize Gemini
 genai.configure(api_key=GEMINI_API_KEY)
 
-# Initialize pygame mixer for audio playback
-mixer.init()
 
 class VoiceAgent:
     def __init__(self, detected_items=None):
@@ -54,7 +52,7 @@ class VoiceAgent:
         self.item_details = {}  # Will store additional details gathered during conversation
         
         # Initialize Gemini model
-        self.gemini = genai.GenerativeModel(model_name='gemini-2.0-flash-lite')
+        self.gemini = genai.GenerativeModel(model_name=os.getenv("GEMINI_MODEL", "gemini-2.0-flash-lite"))
         
         # Audio recording parameters
         self.chunk = 1024
@@ -258,18 +256,6 @@ class VoiceAgent:
                 with open(temp_file, "wb") as f:
                     f.write(response.content)
                 
-                # Don't play audio here - let the frontend handle it
-                # mixer.music.load(temp_file)
-                # mixer.music.play()
-                # 
-                # # Wait for audio to finish playing
-                # while mixer.music.get_busy():
-                #     pygame.time.wait(100)
-                # 
-                # # Clean up
-                # mixer.music.unload()
-                
-                # Return the file path so the API knows where to find it
                 return temp_file
             else:
                 print(f"TTS error: {response.status_code} - {response.text}")

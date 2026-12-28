@@ -1,36 +1,18 @@
 'use client';
 
 import { useState, useRef, useEffect } from 'react';
-import { FaMicrophone, FaStop, FaPlay } from 'react-icons/fa';
+import { FaMicrophone, FaStop } from 'react-icons/fa';
 
-// Add TypeScript declarations for Web Speech API
-declare global {
-  interface Window {
-    SpeechRecognition: any;
-    webkitSpeechRecognition: any;
-  }
-}
-
-interface VoiceAssistantProps {
-  jobId: string;
-  itemsData: any;
-}
-
-export default function VoiceAssistant({ jobId, itemsData }: VoiceAssistantProps) {
+export default function VoiceAssistant({ jobId }: { jobId: string }) {
   const [isRecording, setIsRecording] = useState(false);
   const [isPlaying, setIsPlaying] = useState(false);
   const [conversation, setConversation] = useState<{role: string, content: string}[]>([]);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   
-  const audioRef = useRef<HTMLAudioElement | null>(null);
   const mediaRecorderRef = useRef<MediaRecorder | null>(null);
   const audioChunksRef = useRef<Blob[]>([]);
   const conversationEndRef = useRef<HTMLDivElement | null>(null);
-
-  // Calculate total value for context
-  const totalValue = Object.values(itemsData).reduce((sum: number, item: any) => 
-    sum + (item.estimated_price || 0), 0);
 
   // Initialize voice agent on component mount
   useEffect(() => {
@@ -100,6 +82,7 @@ export default function VoiceAssistant({ jobId, itemsData }: VoiceAssistantProps
   const stopRecording = () => {
     if (mediaRecorderRef.current && isRecording) {
       mediaRecorderRef.current.stop();
+      mediaRecorderRef.current.stream.getTracks().forEach(track => track.stop());
       setIsRecording(false);
       setLoading(true);
     }
@@ -169,7 +152,6 @@ export default function VoiceAssistant({ jobId, itemsData }: VoiceAssistantProps
         // Play audio response from backend
         if (data.speech) {
           const audio = new Audio(data.speech);
-          audioRef.current = audio;
           audio.onplay = () => setIsPlaying(true);
           audio.onended = () => setIsPlaying(false);
           audio.play().catch(err => {
@@ -252,8 +234,6 @@ export default function VoiceAssistant({ jobId, itemsData }: VoiceAssistantProps
         <p className="text-center mt-2 text-red-500">Recording... (Click stop when finished)</p>
       )}
       
-      {/* Hidden audio element for playback */}
-      <audio ref={audioRef} className="hidden" />
     </div>
   );
 }

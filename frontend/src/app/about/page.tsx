@@ -157,7 +157,7 @@ export default function AboutPage() {
                   viewport={{ once: true }}
                   className="bg-gray-900 p-6 rounded-xl"
                 >
-                  <h3 className="text-xl font-semibold mb-3">Google's Gemini AI</h3>
+                  <h3 className="text-xl font-semibold mb-3">Google Gemini</h3>
                   <p className="text-gray-300">Provides accurate value estimation for your belongings</p>
                 </motion.div>
                 

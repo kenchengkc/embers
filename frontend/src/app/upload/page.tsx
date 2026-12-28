@@ -1,58 +1,18 @@
 'use client';
 
-import { useState, useRef, useEffect } from 'react';
-import Link from 'next/link';
+import { useState, useRef } from 'react';
 import { useRouter } from 'next/navigation';
 import Navbar from '@/components/Navbar';
-import LoadingAnimation from '@/components/LoadingAnimation';
 import { uploadFileToSupabase } from '@/components/fileUpload';
 
 export default function UploadPage() {
   const [file, setFile] = useState<File | null>(null);
   const [isDragging, setIsDragging] = useState(false);
   const [isUploading, setIsUploading] = useState(false);
-  const [isProcessing, setIsProcessing] = useState(false);
-  const [showVisualization, setShowVisualization] = useState(false);
   const [uploadProgress, setUploadProgress] = useState(0);
   const [error, setError] = useState<string | null>(null);
-  const [success, setSuccess] = useState<string | null>(null);
-  const [currentFrame, setCurrentFrame] = useState<string | null>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
   const router = useRouter();
-  const frameIntervalRef = useRef<NodeJS.Timeout | null>(null);
-
-  // Function to fetch the latest frame
-  const fetchLatestFrame = async () => {
-    try {
-      const response = await fetch('http://localhost:8080/api/latest-frame');
-      if (response.ok) {
-        const blob = await response.blob();
-        const url = URL.createObjectURL(blob);
-        setCurrentFrame(url);
-      }
-    } catch (err) {
-      console.error('Error fetching frame:', err);
-    }
-  };
-
-  // Start polling for frames when processing starts
-  useEffect(() => {
-    if (isProcessing && showVisualization) {
-      frameIntervalRef.current = setInterval(fetchLatestFrame, 1000); // Poll every 1 second
-    } else {
-      if (frameIntervalRef.current) {
-        clearInterval(frameIntervalRef.current);
-      }
-    }
-    // disable visualization always
-    setShowVisualization(false);
-
-    return () => {
-      if (frameIntervalRef.current) {
-        clearInterval(frameIntervalRef.current);
-      }
-    };
-  }, [isProcessing, showVisualization]);
 
   const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const selectedFile = e.target.files?.[0] || null;
@@ -95,7 +55,6 @@ export default function UploadPage() {
 
     setIsUploading(true);
     setError(null);
-    setSuccess(null);
     setUploadProgress(0);
 
     try {
@@ -118,11 +77,6 @@ export default function UploadPage() {
       const result = await uploadFileToSupabase(file, job_id, "video");
       setUploadProgress(66);
 
-      if (showVisualization) {
-        activateProcessing();
-      }
-
-
       // Step 3: Send the Supabase URL to backend for processing
       const processResponse = await fetch('http://localhost:8080/api/process-video', {
         method: 'POST',
@@ -131,17 +85,12 @@ export default function UploadPage() {
         },
         body: JSON.stringify({
           fileUrl: result.url,
-          job_id: job_id,
-          show_display: showVisualization
+          job_id
         }),
       });
 
       if (!processResponse.ok) {
         throw new Error('Failed to start video processing');
-      }
-
-      if (!showVisualization) {
-        setIsProcessing(false);
       }
 
       setUploadProgress(100);
@@ -155,12 +104,6 @@ export default function UploadPage() {
     } finally {
       setIsUploading(false);
     }
-  };
-
-  const activateProcessing = () => {
-    setTimeout(() => {
-      setIsProcessing(true);
-    }, 3000);
   };
 
   return (
@@ -216,16 +159,6 @@ export default function UploadPage() {
             </div>
           ) : (
             <div className="w-full rounded-xl overflow-hidden bg-gray-900 shadow-lg" style={{ minHeight: '300px' }}>
-              {currentFrame && (
-                <div className="relative">
-                  <img 
-                    src={currentFrame} 
-                    alt="Live analysis frame" 
-                    className="w-full"
-                    style={{ maxHeight: '400px', objectFit: 'contain' }}
-                  />
-                </div>
-              )}
               <div className="p-4 bg-gray-800">
                 <div className="flex items-center justify-between mb-2">
                   <span className="text-sm font-medium text-white">Processing Video</span>
@@ -245,10 +178,6 @@ export default function UploadPage() {
             <div className="mt-4 text-red-500">{error}</div>
           )}
 
-          {success && (
-            <div className="mt-4 text-green-500">{success}</div>
-          )}
-
           <div className="mt-8 flex items-center justify-between">
             <button
               className={`px-8 py-3 rounded-lg font-medium transition-colors ${
@@ -261,17 +190,6 @@ export default function UploadPage() {
             >
               {isUploading ? 'Processing...' : 'Process Video'}
             </button>
-
-            <label className={`flex items-center space-x-2 ${isUploading ? 'opacity-50 cursor-not-allowed' : 'cursor-pointer'}`}>
-              <input
-                type="checkbox"
-                checked={showVisualization}
-                onChange={(e) => setShowVisualization(e.target.checked)}
-                disabled={isUploading}
-                className="form-checkbox h-5 w-5 text-blue-600 focus:ring-blue-500"
-              />
-              <span className={`text-gray-700 ${isUploading ? 'text-gray-400' : ''}`}>Visualize Processing</span>
-            </label>
           </div>
           
           <div className="mt-12 bg-blue-50 p-6 rounded-lg max-w-2xl">
