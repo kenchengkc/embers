@@ -43,8 +43,8 @@ schema and storage policies are external to this repository.
 
 1. Set `NEXT_PUBLIC_SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY` and
    `GEMINI_API_KEY` in `backend/.env`. Set `GEMINI_MODEL` to an available
-   multimodal model. Voice also needs `OPENAI_API_KEY`, `ELEVEN_LABS_API_KEY`
-   and PortAudio for PyAudio.
+   multimodal model. Voice also needs `OPENAI_API_KEY` and `ELEVEN_LABS_API_KEY`.
+   The browser handles recording and playback. Flask passes audio in memory.
 2. Set `NEXT_PUBLIC_SUPABASE_URL` and `NEXT_PUBLIC_SUPABASE_ANON_KEY` in
    `frontend/.env.local`. Keep the service role key on the backend.
 3. Start [Flask](backend/api.py) on port 8080. Run from `backend/` so YOLO

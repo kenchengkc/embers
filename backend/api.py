@@ -3,7 +3,6 @@ from flask_cors import CORS
 import os
 import sys
 import logging
-from tempfile import TemporaryDirectory
 from app import process_video  # Import your main processing function
 from supaDB import SupaDB
 import base64
@@ -194,11 +193,7 @@ def process_voice_input():
             logging.error(f"Error decoding audio data: {str(e)}")
             return jsonify({'error': 'Invalid audio data format'}), 400
         
-        with TemporaryDirectory() as tmp:
-            temp_audio_file = os.path.join(tmp, "user_input.wav")
-            with open(temp_audio_file, "wb") as f:
-                f.write(audio_bytes)
-            transcription = voice_agent._transcribe_audio(temp_audio_file)
+        transcription = voice_agent._transcribe_audio(audio_bytes)
 
         if not transcription:
             return jsonify({'error': 'Failed to transcribe audio'}), 500
@@ -208,24 +203,14 @@ def process_voice_input():
         response = voice_agent._process_user_input(transcription)
         voice_agent._add_to_history("assistant", response)
         
-        # Generate speech
-        speech_file = voice_agent._speak(response)
-        
-        # Check if speech file was created successfully
-        if not speech_file or not os.path.exists(speech_file):
+        speech = voice_agent._speak(response)
+        if not speech:
             return jsonify({
                 'status': 'error',
                 'error': 'Failed to generate speech'
             }), 500
-        
-        # Read speech file and encode as base64
-        with open(speech_file, 'rb') as f:
-            speech_data = base64.b64encode(f.read()).decode('utf-8')
-            
-        # Clean up temporary files after reading the file
-        if os.path.exists(speech_file):
-            os.remove(speech_file)
-        
+
+        speech_data = base64.b64encode(speech).decode('ascii')
         return jsonify({
             'status': 'success',
             'transcription': transcription,

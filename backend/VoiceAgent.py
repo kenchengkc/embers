@@ -1,30 +1,10 @@
-"""
-Embers Voice Agent with ElevenLabs and OpenAI Integration
-
-This module provides a voice-based conversational agent that:
-1. Uses OpenAI Whisper for speech-to-text
-2. Uses ElevenLabs for text-to-speech
-3. Uses Gemini for intelligent conversation
-4. Focuses on gathering detailed item information and providing insurance recommendations
-
-Dependencies:
-- requests
-- pygame
-- google-generativeai
-- python-dotenv
-- pyaudio
-"""
+"""Answer questions about a video inventory using audio recorded by the browser."""
 
 import os
-import json
-import time
-import threading
-import pyaudio
-import wave
-import requests
-import pygame
-from pygame import mixer
+import re
+
 import google.generativeai as genai
+import requests
 from dotenv import load_dotenv
 
 # Load environment variables
@@ -54,18 +34,6 @@ class VoiceAgent:
         # Initialize Gemini model
         self.gemini = genai.GenerativeModel(model_name=os.getenv("GEMINI_MODEL", "gemini-2.0-flash-lite"))
         
-        # Audio recording parameters
-        self.chunk = 1024
-        self.audio_format = pyaudio.paInt16
-        self.channels = 1
-        self.rate = 44100
-        self.record_seconds = 10  # Default recording time
-        self.is_recording = False
-        self.frames = []
-        
-        # Audio file management
-        self.audio_file_path = "user_input.wav"
-        
         # ElevenLabs voice settings
         self.voice_id = "21m00Tcm4TlvDq8ikWAM"  # Rachel voice
         self.model_id = "eleven_monolingual_v1"
@@ -77,18 +45,8 @@ class VoiceAgent:
         
     def start_conversation(self):
         """Start a conversation with the user"""
-        # Clear any existing audio files
-        self._clear_audio_files()
-        
-        # Initialize pygame mixer for audio playback
-        if not pygame.mixer.get_init():
-            mixer.init()
-        
-        # Welcome message
         welcome_message = self._generate_welcome_message()
-        # Don't speak the welcome message here - let the frontend handle it
-        # temp_file = self._speak(welcome_message)
-        
+
         # Calculate total value of all detected items for reference
         self.total_detected_value = sum(item.get("estimated_price", 0) for item in self.detected_items.values() if item.get("estimated_price") is not None)
         
@@ -110,127 +68,27 @@ class VoiceAgent:
         
         return message
         
-    def _listen(self):
-        """Record audio and convert to text using OpenAI Whisper"""
-        # Record audio
-        audio_file = self._record_audio()
-        if not audio_file:
-            return None
-            
-        # Transcribe audio
-        transcription = self._transcribe_audio(audio_file)
-        if not transcription:
-            return None
-            
-        print(f"You said: {transcription}")
-        return transcription
-        
-    def _record_audio(self):
-        """Record audio from microphone"""
-        print("Recording...")
-        self.frames = []  # Clear previous frames
-        self.is_recording = True
-        
-        # Clear any existing audio files before recording
-        self._clear_audio_files()
-        
+    def _transcribe_audio(self, audio):
+        """Send the browser recording directly as a multipart upload."""
         try:
-            p = pyaudio.PyAudio()
-            
-            # Get default input device
-            default_device_info = p.get_default_input_device_info()
-            print(f"Using input device: {default_device_info['name']}")
-            
-            # Open audio stream
-            stream = p.open(format=self.audio_format,
-                            channels=self.channels,
-                            rate=self.rate,
-                            input=True,
-                            input_device_index=default_device_info['index'],
-                            frames_per_buffer=self.chunk)
-            
-            # Record for specified duration
-            for i in range(0, int(self.rate / self.chunk * self.record_seconds)):
-                if not self.is_recording:
-                    break
-                    
-                data = stream.read(self.chunk, exception_on_overflow=False)
-                self.frames.append(data)
-                
-            # Stop and close stream
-            stream.stop_stream()
-            stream.close()
-            p.terminate()
-            
-            # Save to file
-            audio_file = self.audio_file_path
-            wf = wave.open(audio_file, 'wb')
-            wf.setnchannels(self.channels)
-            wf.setsampwidth(p.get_sample_size(self.audio_format))
-            wf.setframerate(self.rate)
-            wf.writeframes(b''.join(self.frames))
-            wf.close()
-            
-            print("Recording complete.")
-            self.is_recording = False
-            return audio_file
-            
-        except Exception as e:
-            print(f"Error recording audio: {e}")
-            self.is_recording = False
+            response = requests.post(
+                "https://api.openai.com/v1/audio/transcriptions",
+                headers={"Authorization": f"Bearer {OPENAI_API_KEY}"},
+                files={"file": ("audio.wav", audio, "audio/wav")},
+                data={"model": "whisper-1"},
+                timeout=60,
+            )
+            response.raise_for_status()
+            return response.json().get("text", "")
+        except (requests.RequestException, ValueError):
             return None
-            
-    def _transcribe_audio(self, audio_file):
-        """Transcribe audio using OpenAI Whisper API"""
-        print("Transcribing audio...")
-        
-        try:
-            url = "https://api.openai.com/v1/audio/transcriptions"
-            
-            headers = {
-                "Authorization": f"Bearer {OPENAI_API_KEY}"
-            }
-            
-            with open(audio_file, "rb") as audio:
-                files = {
-                    "file": ("audio.wav", audio, "audio/wav")
-                }
-                data = {
-                    "model": "whisper-1"
-                }
-                
-                response = requests.post(url, headers=headers, files=files, data=data)
-            
-            if response.status_code == 200:
-                result = response.json()
-                transcription = result.get("text", "")
-                return transcription
-            else:
-                print(f"Transcription error: {response.status_code} - {response.text}")
-                return None
-                
-        except Exception as e:
-            print(f"Transcription error: {e}")
-            return None
-            
+
     def _speak(self, text):
-        """Convert text to speech using ElevenLabs API"""
-        print("Converting text to speech...")
-        
+        """Return MP3 bytes for this request. Playback happens in the browser."""
         try:
-            # Clean the text to remove or replace special characters
-            # Replace markdown formatting to prevent them from being pronounced
-            cleaned_text = text
-            # Remove asterisks (bold/italic formatting)
-            cleaned_text = cleaned_text.replace('*', ' ').replace('**', ' ')
-            # Remove underscores (italic formatting)
-            cleaned_text = cleaned_text.replace('_', ' ').replace('__', ' ')
-            # Remove backticks (code formatting)
-            cleaned_text = cleaned_text.replace('`', ' ')
-            # Remove markdown links - replace [text](url) with just "text"
-            import re
-            cleaned_text = re.sub(r'\[([^\]]+)\]\([^)]+\)', r'\1', cleaned_text)
-            
+            cleaned_text = re.sub(r"[*_`]", " ", text)
+            cleaned_text = re.sub(r"\[([^\]]+)\]\([^)]+\)", r"\1", cleaned_text)
+
             url = f"https://api.elevenlabs.io/v1/text-to-speech/{self.voice_id}"
             
             headers = {
@@ -248,32 +106,12 @@ class VoiceAgent:
                 }
             }
             
-            response = requests.post(url, json=data, headers=headers)
-            
-            if response.status_code == 200:
-                # Save audio to a temporary file
-                temp_file = "temp_speech.mp3"
-                with open(temp_file, "wb") as f:
-                    f.write(response.content)
-                
-                return temp_file
-            else:
-                print(f"TTS error: {response.status_code} - {response.text}")
-                return None
-                
-        except Exception as e:
-            print(f"TTS error: {e}")
+            response = requests.post(url, json=data, headers=headers, timeout=60)
+            response.raise_for_status()
+            return response.content
+        except requests.RequestException:
             return None
-            
-    def _clear_audio_files(self):
-        """Clear any existing audio files"""
-        try:
-            if os.path.exists(self.audio_file_path):
-                os.remove(self.audio_file_path)
-                print(f"Removed previous audio file: {self.audio_file_path}")
-        except Exception as e:
-            print(f"Error clearing audio file: {e}")
-            
+
     def _process_user_input(self, user_input):
         """Process user input and generate response based on conversation stage"""
         # Check if user is asking about total valuation
